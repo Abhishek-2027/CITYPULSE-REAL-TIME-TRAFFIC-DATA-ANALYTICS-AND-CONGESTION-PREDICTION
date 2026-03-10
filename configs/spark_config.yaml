@@ -1,0 +1,44 @@
+# Spark Configuration for CityPulse
+# Tuned to match paper performance: ~320K records/min, 3.2s latency per 100K batch
+
+spark:
+  app_name: "CityPulse-Streaming"
+  master: "yarn"                       # Use YARN since you have Hadoop+YARN
+
+  streaming:
+    batch_interval_seconds: 5          # Tuned for 3.2s latency target
+    checkpoint_location: "hdfs://localhost:9000/citypulse/checkpoints"
+    trigger_interval: "5 seconds"
+
+  executor:
+    memory: "4g"                       # Paper uses 8.2GB total; distribute across executors
+    cores: 2
+    instances: 2
+
+  driver:
+    memory: "2g"
+    cores: 1
+
+  # Kafka-Spark connector settings
+  kafka:
+    bootstrap_servers: "localhost:9092"
+    topic: "raw-traffic-data"
+    starting_offsets: "latest"         # For streaming - use 'earliest' for replay
+    max_offsets_per_trigger: 100000    # Match paper: 100K records per batch = 3.2s latency
+    fail_on_data_loss: "false"
+
+  # Performance tuning - mitigates bottlenecks identified in paper
+  conf:
+    spark.sql.shuffle.partitions: 8
+    spark.streaming.kafka.consumer.cache.enabled: "true"
+    spark.serializer: "org.apache.spark.serializer.KryoSerializer"
+    spark.sql.adaptive.enabled: "true"
+    spark.sql.adaptive.coalescePartitions.enabled: "true"
+    spark.hadoop.fs.defaultFS: "hdfs://localhost:9000"
+
+  # HDFS output
+  warehouse:
+    hdfs_path: "hdfs://localhost:9000/citypulse/warehouse"
+    temp_path: "hdfs://localhost:9000/citypulse/temp"
+    output_format: "parquet"           # More efficient than CSV for HDFS
+    csv_fallback: "data/processed/processed_traffic.csv"

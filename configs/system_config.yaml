@@ -1,0 +1,69 @@
+# System-wide Configuration for CityPulse
+
+system:
+  project_name: "CityPulse"
+  version: "1.0.0"
+
+data:
+  total_records: 11000000              # 11 million as per paper
+  chunk_size: 500000                   # Chunked ingestion strategy from paper
+  raw_path: "data/raw/traffic_data.csv"
+  processed_path: "data/processed/processed_traffic.csv"
+  temp_path: "data/temp/spark_batches"
+  hdfs_warehouse: "hdfs://localhost:9000/citypulse/warehouse"
+
+  # Synthetic data generation params (paper features)
+  features:
+    - v_Vel          # Vehicle velocity (km/h)  - most important feature (>50%)
+    - v_Acc          # Vehicle acceleration (m/s^2)
+    - Space_Headway  # Distance between vehicles (m)
+    - Time_Headway   # Time gap between vehicles (s)
+    - Lane_ID        # Lane identifier
+    - Section_ID     # Road section identifier
+
+  # Preprocessing rules from paper section 3.2
+  preprocessing:
+    fill_velocity_na: 0.0
+    fill_acceleration_na: 0.0
+    fill_lane_id_na: -1
+    fill_section_id_na: -1
+    fill_space_headway_na: 0.0
+    fill_time_headway_na: 0.0
+
+ml:
+  kmeans:
+    k: 3                               # 3 clusters: Low, Medium, High congestion
+    max_iter: 100
+    seed: 42
+    # Cluster-to-label mapping (assigned after fitting based on velocity centroid)
+    labels:
+      0: "Low"
+      1: "Medium"
+      2: "High"
+
+  random_forest:
+    n_estimators: 100                  # Exact value from paper section 3.3
+    random_state: 42
+    test_size: 0.2
+    features: ["v_Vel", "v_Acc", "Space_Headway", "Time_Headway"]
+    label_col: "congestion_label"
+    model_path: "ml/saved_models/traffic_rf.pkl"
+    label_encoder_path: "ml/saved_models/label_encoder.pkl"
+
+  # Target metrics from paper section 6
+  targets:
+    macro_f1_score: 0.96
+    accuracy: 0.95
+    evaluation_batches: 20
+
+api:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+
+performance:
+  # Paper section 5 benchmarks
+  peak_throughput_per_min: 320000
+  avg_latency_per_100k_batch_sec: 3.2
+  cpu_utilization_pct: 70              # 65-75% range
+  memory_gb: 8.2

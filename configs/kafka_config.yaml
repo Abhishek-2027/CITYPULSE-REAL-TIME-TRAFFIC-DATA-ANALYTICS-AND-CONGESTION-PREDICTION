@@ -1,0 +1,27 @@
+# Kafka Configuration for CityPulse
+# As described in the paper: batches of 500, Snappy compression
+
+kafka:
+  bootstrap_servers: "localhost:9092"
+  topic: "raw-traffic-data"
+  
+  producer:
+    batch_size: 500
+    compression_type: "snappy"        # Paper uses Snappy compression for I/O optimization
+    acks: "all"                        # Wait for all replicas to acknowledge
+    retries: 3                         # Retry logic as mentioned in paper
+    retry_backoff_ms: 500
+    linger_ms: 10                      # Small delay to allow batching
+    buffer_memory: 33554432            # 32MB buffer
+
+  consumer:
+    group_id: "citypulse-spark-consumer"
+    auto_offset_reset: "earliest"
+    enable_auto_commit: false          # Spark manages offsets
+    session_timeout_ms: 30000
+    max_poll_records: 500              # Matches paper batch size of 500
+
+  topic_config:
+    partitions: 3
+    replication_factor: 1
+    retention_ms: 86400000             # 24 hours
